@@ -1,6 +1,7 @@
 """Two Direct Lake models on the same sales. One reads the files in OneLake, the other goes through the warehouse."""
 import base64
 import json
+import re
 import time
 
 TYPES = {"stores": {"store_id": "string", "store_name": "string", "region": "string"},
@@ -28,8 +29,10 @@ ROLE_RULES = [
 ]
 
 
-def definition(kind, source, roles):
-    """kind is "onelake" (source is the folder address) or "sql" (source is the server and the database)."""
+def definition(kind, source, roles, behavior=None):
+    """kind is "onelake" (source is the folder address) or "sql" (source is the server and the database).
+
+    behavior is the model's directLakeBehavior. Left out, the model may choose DirectQuery by itself."""
     tables = [t for t in TYPES if roles or t != "region_access"]
     if kind == "onelake":
         text = f'let Source = AzureStorage.DataLake("{source}", [HierarchicalNavigation=true]) in Source'
@@ -51,6 +54,8 @@ def definition(kind, source, roles):
              "tables": [table(t) for t in tables],
              "relationships": [{"name": f"sales_{t}", "fromTable": "sales", "fromColumn": k, "toTable": t, "toColumn": k}
                                for t, k in (("stores", "store_id"), ("customers", "customer_id"))]}
+    if behavior:
+        model["directLakeBehavior"] = behavior
     if roles:
         model["roles"] = ROLE_RULES
     parts = {"model.bim": {"compatibilityLevel": 1604, "model": model}, "definition.pbism": {"version": "4.0", "settings": {}}}
@@ -81,10 +86,11 @@ def ask_model(fabric, workspace, model, dax, **who):
     try:
         return fabric.evaluate_dax(model, dax, workspace=workspace, **who).values.tolist()
     except Exception as e:
-        return "refused: " + str(e).strip().splitlines()[0][:220]
+        text = " ".join(str(e).split())
+        return "refused: " + re.sub(r"^.*?AdomdCommandActivityId: '[^']*'", "", text)[:300]
 
 
 DAX = {"rows and net sales": 'EVALUATE ROW ( "rows", [Sales rows], "net", [Net sales] )',
-       "regions": "EVALUATE VALUES ( stores[region] )",
+       "regions": "EVALUATE DISTINCT ( stores[region] ) ORDER BY stores[region]",
        "cost": 'EVALUATE ROW ( "cost", [Cost] )',
-       "an email": "EVALUATE TOPN ( 1, VALUES ( customers[email] ), customers[email], ASC )"}
+       "an email": "EVALUATE TOPN ( 1, DISTINCT ( customers[email] ), customers[email], ASC )"}
