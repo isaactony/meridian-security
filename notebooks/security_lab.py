@@ -17,7 +17,7 @@ pd.set_option("display.max_colwidth", 90, "display.width", 250)
 # %%
 # Load the same three tables everywhere. This takes about two minutes and is needed once.
 load_lakehouse(spark, client, ids, ENDPOINT, REF)
-load_warehouse(connect(*SERVERS["Warehouse"]), REF)
+load_warehouse(connect(*SERVERS["Warehouse"]), connect(*SERVERS["SQL endpoint"]), REF)
 load_database(connect(*SERVERS["SQL database"]), REF)
 # %%
 # Can I pretend to be somebody else?

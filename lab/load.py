@@ -44,10 +44,21 @@ def load_lakehouse(spark, client, ids, endpoint_id, ref):
         time.sleep(2)
 
 
-def load_warehouse(cn, ref):
+def check_counts(cn, ref):
+    """A filtered source copies nothing and reports success, so compare every table with its csv file."""
+    for t in TABLES:
+        want, got = len(pd.read_csv(io.StringIO(fetch(f"data/{t}.csv", ref)), dtype=str)), attempt(cn, f"SELECT COUNT(*) FROM dbo.{t}")[0][0]
+        if want != got:
+            raise RuntimeError(f"{t}: {got} rows loaded, the file has {want}")
+
+
+def load_warehouse(cn, lakehouse, ref):
+    # The row policy of the lakehouse also filters this copy, so it has to go first. sql/rules.sql puts it back.
+    run_script(lakehouse, "DROP SECURITY POLICY IF EXISTS security.region_policy")
     run_script(cn, fetch("sql/tables.sql", ref))
     for t in TABLES:
         run_script(cn, f"INSERT INTO dbo.{t} SELECT * FROM lh_sales.dbo.{t}")
+    check_counts(cn, ref)
 
 
 def load_database(cn, ref):
@@ -57,3 +68,4 @@ def load_database(cn, ref):
         cur = cn.cursor()
         cur.fast_executemany = True
         cur.executemany(f"INSERT INTO dbo.{t} VALUES ({','.join('?' * len(rows.columns))})", rows.values.tolist())
+    check_counts(cn, ref)

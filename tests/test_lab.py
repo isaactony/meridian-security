@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "lab"), str(ROOT / "deploy")]
 import connect  # noqa: E402
 import deploy  # noqa: E402
+import load  # noqa: E402
 import model  # noqa: E402
 import other_ways  # noqa: E402
 import personas  # noqa: E402
@@ -95,6 +96,16 @@ def test_masked_address_is_found_from_counts_alone():
     server = FakeServer("mia.hall@example.com")
     assert other_ways.guess_masked_email(server, "C1")["worked out"] == "mia.hall@example.com"
     assert server.member == set()
+
+
+def test_a_load_that_copied_nothing_is_an_error(monkeypatch):
+    monkeypatch.setattr(load, "fetch", lambda path, ref: (ROOT / path).read_text())
+    sizes = {t: len((ROOT / f"data/{t}.csv").read_text().splitlines()) - 1 for t in load.TABLES}
+    monkeypatch.setattr(load, "attempt", lambda cn, sql: [(sizes[sql.split("dbo.")[1]],)], raising=False)
+    load.check_counts(None, "main")
+    sizes["sales"] = 0
+    with pytest.raises(RuntimeError, match="sales: 0 rows loaded, the file has 38042"):
+        load.check_counts(None, "main")
 
 
 def test_every_restricted_role_loses_the_cost_and_the_unmasked_details():
