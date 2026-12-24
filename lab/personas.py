@@ -4,7 +4,8 @@ A role that denies something also denies it to a workspace admin, which is what 
 """
 ROLES = ("north_manager", "analyst", "finance")
 QUESTIONS = {
-    "sales rows": "SELECT COUNT(*) FROM dbo.sales",
+    "sales rows": "SELECT COUNT(order_id) FROM dbo.sales",
+    "count star": "SELECT COUNT(*) FROM dbo.sales",
     "regions": "SELECT COUNT(DISTINCT region) FROM dbo.sales",
     "net sales": "SELECT SUM(net_sales) FROM dbo.sales",
     "cost": "SELECT SUM(cost_amount) FROM dbo.sales",

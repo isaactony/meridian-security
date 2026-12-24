@@ -7,13 +7,13 @@ DROP FUNCTION IF EXISTS security.can_see_region;
 GO
 IF SCHEMA_ID('security') IS NULL EXEC('CREATE SCHEMA security');
 GO
-IF DATABASE_PRINCIPAL_ID('north_manager') IS NULL CREATE ROLE north_manager;
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'north_manager') CREATE ROLE north_manager;
 GO
-IF DATABASE_PRINCIPAL_ID('analyst') IS NULL CREATE ROLE analyst;
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'analyst') CREATE ROLE analyst;
 GO
-IF DATABASE_PRINCIPAL_ID('finance') IS NULL CREATE ROLE finance;
+IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'finance') CREATE ROLE finance;
 GO
--- Rows. A region is visible only to members of a role that is listed for it here.
+-- Rows. A region is visible only to members of a role that is allowed it here.
 CREATE FUNCTION security.can_see_region(@region varchar(20))
 RETURNS TABLE
 WITH SCHEMABINDING
