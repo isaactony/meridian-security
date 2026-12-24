@@ -129,7 +129,7 @@ def test_model_roles_and_sources():
 
 
 def test_model_answers_are_short(monkeypatch):
-    answers = {"rows and net sales": [["<NA>", float("nan")]], "regions": [["East"], ["South"]], "cost": "refused: long text", "an email": []}
+    answers = {"rows and net sales": [["<NA>", float("nan")]], "regions": [["East"], ["South"], ["South"]], "cost": "refused: long text", "an email": []}
     by_dax = {dax: answers[q] for q, dax in model.DAX.items()}
     monkeypatch.setattr(model, "ask_model", lambda fabric, ws, m, dax, **who: by_dax[dax])
     assert list(model.ask_as(None, None, None, "x").values()) == ["x", "nothing", "East, South", "refused", "nothing"]

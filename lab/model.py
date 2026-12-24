@@ -101,7 +101,8 @@ def ask_as(fabric, workspace, model, label, **who):
     row = {"asked as": label}
     for question, dax in DAX.items():
         answer = ask_model(fabric, workspace, model, dax, **who)
-        row[question] = "refused" if isinstance(answer, str) else ", ".join(str(v) for line in answer for v in line if str(v) not in ("<NA>", "nan")) or "nothing"
+        row[question] = "refused" if isinstance(answer, str) else ", ".join(
+            dict.fromkeys(str(v) for line in answer for v in line if str(v) not in ("<NA>", "nan"))) or "nothing"
     return row
 
 
