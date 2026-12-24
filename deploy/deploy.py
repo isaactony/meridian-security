@@ -1,8 +1,21 @@
-"""Creates the workspace and its lakehouse, warehouse and SQL database. Safe to run again.
+"""Creates the workspace, its lakehouse, warehouse and SQL database, and the lab notebook. Safe to run again.
 
-Run it from any Fabric notebook on a capacity. Items are matched by name.
+Run it from any Fabric notebook on a capacity:
+
+    import requests
+    exec(requests.get("https://raw.githubusercontent.com/isaactony/meridian-security/main/deploy/deploy.py").text)
+    deploy_notebook(deploy())
+
+Items are matched by name.
 """
+import base64
+import json
 import time
+
+import requests
+
+REPO = "isaactony/meridian-security"
+NOTEBOOK = "nb_security_lab"
 
 WORKSPACE = "Meridian Security"
 ITEMS = {"lakehouses": "lh_sales", "warehouses": "wh_sales", "sqlDatabases": "sqldb_orders"}
@@ -47,3 +60,27 @@ def deploy():
     for kind, name in ITEMS.items():
         found[name] = wait_for(client, f"{base}/{kind}", name)
     return found
+
+
+def notebook(steps, ref):
+    """Every '# %%' block of the steps file becomes a cell."""
+    cells = [c.strip("\n").replace("COMMIT", ref) for c in steps.split("# %%\n")[1:]]
+    return {"nbformat": 4, "nbformat_minor": 5, "metadata": {"language_info": {"name": "python"}},
+            "cells": [{"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None,
+                       "source": c.splitlines(keepends=True)} for c in cells]}
+
+
+def deploy_notebook(found, ref="main"):
+    import sempy.fabric as fabric
+    client = fabric.FabricRestClient()
+    r = requests.get(f"https://raw.githubusercontent.com/{REPO}/{ref}/notebooks/security_lab.py", timeout=60)
+    r.raise_for_status()
+    body = {"definition": {"format": "ipynb", "parts": [{
+        "path": "notebook-content.ipynb", "payloadType": "InlineBase64",
+        "payload": base64.b64encode(json.dumps(notebook(r.text, ref)).encode()).decode()}]}}
+    url = f"/v1/workspaces/{found['workspace']}/notebooks"
+    nb = names(client, url).get(NOTEBOOK)
+    r = client.post(f"{url}/{nb}/updateDefinition" if nb else url, json=body if nb else {"displayName": NOTEBOOK, **body})
+    if r.status_code >= 300:
+        raise RuntimeError(f"notebook: HTTP {r.status_code} {r.text[:300]}")
+    return wait_for(client, url, NOTEBOOK)

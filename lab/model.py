@@ -94,3 +94,41 @@ DAX = {"rows and net sales": 'EVALUATE ROW ( "rows", [Sales rows], "net", [Net s
        "regions": "EVALUATE DISTINCT ( stores[region] ) ORDER BY stores[region]",
        "cost": 'EVALUATE ROW ( "cost", [Cost] )',
        "an email": "EVALUATE TOPN ( 1, DISTINCT ( customers[email] ), customers[email], ASC )"}
+
+
+def ask_as(fabric, workspace, model, label, **who):
+    """One line of answers to every question in DAX."""
+    row = {"asked as": label}
+    for question, dax in DAX.items():
+        answer = ask_model(fabric, workspace, model, dax, **who)
+        row[question] = answer if isinstance(answer, str) else ", ".join(str(v) for line in answer for v in line) or "nothing"
+    return row
+
+
+def dynamic_role(fabric, spark, ids, model="sm_sales_onelake"):
+    """Gives my own account other regions in the mapping table and asks the same role again each time."""
+    ws, rows = ids["workspace"], []
+    me = ask_model(fabric, ws, model, 'EVALUATE ROW ( "me", USERPRINCIPALNAME () )')[0][0]
+    try:
+        for regions in (["North"], ["South", "East"], []):
+            save_managers(spark, ids, [(me, r) for r in regions] or MANAGERS)
+            status, _ = refresh(fabric, ws, model)
+            if status != "Completed":
+                raise RuntimeError(f"refresh: {status}")
+            rows.append(ask_as(fabric, ws, model, "Regional manager, mapped to " + (" and ".join(regions) or "nothing"), role="Regional manager"))
+    finally:
+        save_managers(spark, ids)
+        refresh(fabric, ws, model)
+    return rows
+
+
+def warehouse_model(fabric, servers, workspace, model="sm_sales_warehouse"):
+    """The model that goes through the warehouse, asked while my account plays each warehouse role."""
+    cn, rows = connect(*servers["Warehouse"]), []
+    try:
+        for role in (None, *ROLES):
+            become(cn, role)
+            rows.append(ask_as(fabric, workspace, model, role or "no role"))
+    finally:
+        leave_all(cn)
+    return rows

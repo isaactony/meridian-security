@@ -6,6 +6,8 @@ import pandas as pd
 import requests
 
 TABLES = ("stores", "customers", "sales")
+# Which made-up manager may see which regions. The dynamic role of the semantic model reads this table.
+MANAGERS = (("amara.north@meridian.example", "North"), ("jonas.coast@meridian.example", "South"), ("jonas.coast@meridian.example", "East"))
 
 
 def fetch(path, ref):
@@ -19,6 +21,11 @@ def onelake(ids, item, table, schema=None):
     return f"abfss://{ids['workspace']}@onelake.dfs.fabric.microsoft.com/{ids[item]}/Tables/{folder}"
 
 
+def save_managers(spark, ids, rows=MANAGERS):
+    df = spark.createDataFrame(pd.DataFrame(list(rows), columns=["user_name", "region"]))
+    df.coalesce(1).write.format("delta").mode("overwrite").save(onelake(ids, "lh_sales", "region_access"))
+
+
 def load_lakehouse(spark, client, ids, endpoint_id, ref):
     from pyspark.sql import functions as F
     for t in TABLES:
@@ -28,6 +35,7 @@ def load_lakehouse(spark, client, ids, endpoint_id, ref):
                            "customer_id", "product_id", F.col("quantity").cast("int"),
                            F.col("net_sales").cast("decimal(12,2)"), F.col("cost_amount").cast("decimal(12,2)"))
         df.coalesce(1).write.format("delta").mode("overwrite").option("overwriteSchema", "true").save(onelake(ids, "lh_sales", t))
+    save_managers(spark, ids)
     # Ask the SQL endpoint to notice the new tables now
     r = client.post(f"/v1/workspaces/{ids['workspace']}/sqlEndpoints/{endpoint_id}/refreshMetadata", json={})
     for _ in range(30):

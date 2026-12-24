@@ -10,6 +10,6 @@ def refresh(fabric, workspace, model, wait=180):
         if d.status not in ("Unknown", "InProgress", "NotStarted"):
             messages = getattr(d, "messages", None)
             note = "" if messages is None or len(messages) == 0 else str(messages.values.tolist())[:400]
-            return d.status, round(time.time() - start, 1), note
+            return d.status, note
         time.sleep(1)
-    return "still running", wait, ""
+    return "still running", ""

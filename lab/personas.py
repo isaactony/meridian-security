@@ -56,3 +56,14 @@ def play(connection, roles=(None, *ROLES)):
     finally:
         leave_all(connection)
     return rows
+
+
+def rules_everywhere(servers, script):
+    """Puts the rules in place in every engine and plays every role in each of them."""
+    rows = []
+    for engine, address in servers.items():
+        cn = connect(*address)
+        run_script(cn, script)
+        rows += [{"engine": engine, **row} for row in play(cn)]
+        cn.close()
+    return rows
