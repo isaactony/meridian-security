@@ -20,6 +20,18 @@ def wait_for(client, url, name):
     raise TimeoutError(name)
 
 
+def servers(client, found):
+    """Where to reach the three SQL engines."""
+    base = f"/v1/workspaces/{found['workspace']}"
+    props = {n: client.get(f"{base}/{k}/{found[n]}").json()["properties"] for k, n in ITEMS.items()}
+    endpoint = props["lh_sales"]["sqlEndpointProperties"]
+    return {
+        "SQL database": (props["sqldb_orders"]["serverFqdn"], props["sqldb_orders"]["databaseName"]),
+        "Warehouse": (props["wh_sales"]["connectionString"], "wh_sales"),
+        "SQL endpoint": (endpoint["connectionString"], "lh_sales"),
+    }, endpoint["id"]
+
+
 def deploy():
     import sempy.fabric as fabric
     client = fabric.FabricRestClient()

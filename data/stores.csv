@@ -1,0 +1,17 @@
+store_id,store_name,region
+ST001,Meridian Leeds,North
+ST002,Meridian Manchester,North
+ST003,Meridian Newcastle,North
+ST004,Meridian York,North
+ST005,Meridian Brighton,South
+ST006,Meridian Southampton,South
+ST007,Meridian Portsmouth,South
+ST008,Meridian Norwich,East
+ST009,Meridian Cambridge,East
+ST010,Meridian Colchester,East
+ST011,Meridian Bristol,West
+ST012,Meridian Exeter,West
+ST013,Meridian Birmingham,Central
+ST014,Meridian Leicester,Central
+ST015,Meridian Coventry,Central
+ST016,Meridian Online,National
